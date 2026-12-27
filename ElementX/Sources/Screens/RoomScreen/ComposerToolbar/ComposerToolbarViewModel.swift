@@ -262,6 +262,8 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
             }
         case .selectedSuggestion(let suggestion):
             handleSuggestion(suggestion)
+        case .insertTranscribedText(let text):
+            insertTranscribedText(text)
         case .voiceMessage(let voiceMessageAction):
             processVoiceMessageAction(voiceMessageAction)
         case .plainComposerTextChanged:
@@ -494,6 +496,25 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
         actionsSubject.send(.sendMessage(plain: plainComposerContent.text, html: nil,
                                          mode: state.composerMode,
                                          intentionalMentions: .init(userIDs: plainComposerContent.mentionedUserIDs, atRoom: plainComposerContent.containsAtRoomMention)))
+    }
+    
+    private func insertTranscribedText(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        
+        if context.composerFormattingEnabled {
+            wysiwygViewModel.textView.flushPills()
+            let current = wysiwygViewModel.content.markdown.trimmingCharacters(in: .whitespacesAndNewlines)
+            let combined = current.isEmpty ? trimmed : current + " " + trimmed
+            wysiwygViewModel.setMarkdownContent(combined)
+        } else {
+            let current = state.bindings.plainComposerText.string.trimmingCharacters(in: .whitespacesAndNewlines)
+            let combined = current.isEmpty ? trimmed : current + " " + trimmed
+            set(text: combined)
+            state.bindings.selectedRange = NSRange(location: combined.utf16.count, length: 0)
+        }
+        
+        state.bindings.composerFocused = true
     }
     
     private func cancelEdit() {

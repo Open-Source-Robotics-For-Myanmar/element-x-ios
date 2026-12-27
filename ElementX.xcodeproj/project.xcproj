@@ -216,6 +216,12 @@
       },
     }, {
       "kind": "remote",
+      "repository": "https://github.com/argmaxinc/argmax-oss-swift",
+      "version": {
+        "version": "1.2.0",
+      },
+    }, {
+      "kind": "remote",
       "repository": "https://github.com/element-hq/matrix-rich-text-editor-swift",
       "version": {
         "version": "2.42.1",
@@ -556,6 +562,18 @@
                   "children": [
                     { "path": "BugReportService.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BugReportServiceProtocol.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                  ],
+                }, {
+                  "kind": "group",
+                  "path": "BurmeseASR",
+                  "children": [
+                    { "path": "AppleSpeechEngine.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BurmeseASRService.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BurmeseAudioRecorder.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "ComputeUsageMonitor.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "GeminiEngine.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "TranscriptPostProcessor.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "WhisperKitEngine.swift", "target-membership": [ "ElementX/compile-sources" ] },
                   ],
                 }, {
                   "kind": "group",
@@ -1326,6 +1344,13 @@
                         { "path": "BugReportScreen.swift", "target-membership": [ "ElementX/compile-sources" ] },
                       ],
                     },
+                  ],
+                }, {
+                  "kind": "group",
+                  "path": "BurmeseASR",
+                  "children": [
+                    { "path": "BurmeseASRController.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BurmeseASRSheet.swift", "target-membership": [ "ElementX/compile-sources" ] },
                   ],
                 }, {
                   "kind": "group",
@@ -3581,6 +3606,7 @@
           "children": [
             { "path": "AppIcon.icon", "target-membership": [ "ElementX/resources" ] },
             { "path": "Assets.xcassets", "target-membership": [ "ElementX/resources" ] },
+            { "path": "<PROJECT>/ElementX/Resources/Models", "target-membership": [ "ElementX/resources" ] },
             {
               "kind": "group",
               "path": "Localizations",
@@ -4883,6 +4909,10 @@
         }, {
           "package": "Version",
           "product-name": "Version",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "argmax-oss-swift",
+          "product-name": "WhisperKit",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "element-call-ios",

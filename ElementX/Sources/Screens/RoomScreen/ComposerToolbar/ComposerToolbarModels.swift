@@ -51,6 +51,7 @@ enum ComposerToolbarViewAction {
     case enableTextFormatting
     case composerAction(action: ComposerAction)
     case selectedSuggestion(_ suggestion: SuggestionItem)
+    case insertTranscribedText(String)
     
     case voiceMessage(ComposerToolbarVoiceMessageAction)
     

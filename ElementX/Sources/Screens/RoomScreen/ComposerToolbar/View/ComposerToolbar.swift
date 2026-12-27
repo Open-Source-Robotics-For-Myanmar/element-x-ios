@@ -19,6 +19,8 @@ struct ComposerToolbar: View {
     
     @FocusState private var composerFocused: Bool
     @State private var frame: CGRect = .zero
+    @StateObject private var burmeseASRController = BurmeseASRController()
+    @State private var isPresentingBurmeseASR = false
     
     /// - When Liquid Glass is available, the buttons and composer are all 44pt x 44pt.
     /// - On iOS 18 and below, the main buttons are 30pt x 30pt and the composer is 42pt high, so some
@@ -83,6 +85,13 @@ struct ComposerToolbar: View {
         }
         .disabled(!context.viewState.canSend)
         .alert(item: $context.alertInfo)
+        .sheet(isPresented: $isPresentingBurmeseASR, onDismiss: {
+            burmeseASRController.cancel()
+        }, content: {
+            BurmeseASRSheet(controller: burmeseASRController) { text in
+                context.send(viewAction: .insertTranscribedText(text))
+            }
+        })
     }
     
     private var suggestionView: some View {
@@ -137,6 +146,8 @@ struct ComposerToolbar: View {
                 if !context.composerFormattingEnabled {
                     RoomAttachmentPicker(context: context)
                         .scaledPadding(.vertical, buttonVerticalPadding, relativeTo: .compound.headingLG)
+                    burmeseASRButton
+                        .scaledPadding(.vertical, buttonVerticalPadding, relativeTo: .compound.headingLG)
                 }
                 messageComposer
             }
@@ -147,6 +158,19 @@ struct ComposerToolbar: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+    
+    private var burmeseASRButton: some View {
+        Button {
+            burmeseASRController.resetForPresentation()
+            isPresentingBurmeseASR = true
+        } label: {
+            Image(systemName: "waveform.badge.mic")
+                .font(.system(size: Compound.supportsGlass ? 17 : 15, weight: .medium))
+        }
+        .buttonStyle(ComposerToolbarButtonStyle())
+        .accessibilityLabel(UntranslatedL10n.a11yBurmeseAsrOpen)
+        .accessibilityIdentifier(A11yIdentifiers.roomScreen.composerToolbar.burmeseASR)
     }
     
     private var closeRTEButton: some View {

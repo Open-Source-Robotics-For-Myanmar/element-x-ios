@@ -87,7 +87,8 @@ targets:
           INStartCallIntent,
         ]
         NSCameraUsageDescription: To take pictures or videos and send them as a message $(APP_DISPLAY_NAME) needs access to the camera.
-        NSMicrophoneUsageDescription: To record and send messages with audio, $(APP_DISPLAY_NAME) needs to access the microphone.
+        NSMicrophoneUsageDescription: To record voice messages and transcribe speech, $(APP_DISPLAY_NAME) needs to access the microphone.
+        NSSpeechRecognitionUsageDescription: To transcribe recorded English speech on device using Apple Speech, $(APP_DISPLAY_NAME) needs access to speech recognition.
         NSPhotoLibraryAddUsageDescription: This lets you save images and videos to your photo library.
         NSLocationWhenInUseUsageDescription: Grant location access so that $(APP_DISPLAY_NAME) can share your location.
         NSLocationAlwaysAndWhenInUseUsageDescription: To share your live location, $(APP_DISPLAY_NAME) needs location access when the app is in the background.
@@ -280,6 +281,7 @@ targets:
       product: Flow
     - package: DSWaveformImage
       product: DSWaveformImageViews
+    - package: WhisperKit
 
     sources:
     - path: ../Sources
@@ -288,6 +290,11 @@ targets:
         - Other/Extensions/XCUIElement.swift
     - path: ../../Components/Secrets/Secrets.swift
     - path: ../Resources
+      excludes:
+        - Models
+    - path: ../Resources/Models
+      type: folder
+      buildPhase: resources
     - path: ../SupportingFiles
     - path: ../../Tools/Scripts/Templates/SimpleScreenExample/ElementX
     - path: ../../Components/DevelopmentAssets/Media
