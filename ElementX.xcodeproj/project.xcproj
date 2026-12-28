@@ -216,12 +216,6 @@
       },
     }, {
       "kind": "remote",
-      "repository": "https://github.com/argmaxinc/argmax-oss-swift",
-      "version": {
-        "version": "1.2.0",
-      },
-    }, {
-      "kind": "remote",
       "repository": "https://github.com/element-hq/matrix-rich-text-editor-swift",
       "version": {
         "version": "2.42.1",
@@ -358,6 +352,13 @@
                       ],
                     }, {
                       "path": "OAuthConfiguration.swift",
+                      "target-membership": [
+                        "ElementX/compile-sources",
+                        "NSE/compile-sources",
+                        "ShareExtension/compile-sources",
+                      ],
+                    }, {
+                      "path": "OAuthLoopbackReceiver.swift",
                       "target-membership": [
                         "ElementX/compile-sources",
                         "NSE/compile-sources",
@@ -570,10 +571,14 @@
                     { "path": "AppleSpeechEngine.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BurmeseASRService.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "BurmeseAudioRecorder.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BurmeseSpeechSynthesizer.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "BurmeseTranslationService.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "CloudKeyStore.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "ComputeUsageMonitor.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "GeminiEngine.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "GeminiTextToSpeechEngine.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "OpenAITranscriptionEngine.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "TranscriptPostProcessor.swift", "target-membership": [ "ElementX/compile-sources" ] },
-                    { "path": "WhisperKitEngine.swift", "target-membership": [ "ElementX/compile-sources" ] },
                   ],
                 }, {
                   "kind": "group",
@@ -3606,7 +3611,6 @@
           "children": [
             { "path": "AppIcon.icon", "target-membership": [ "ElementX/resources" ] },
             { "path": "Assets.xcassets", "target-membership": [ "ElementX/resources" ] },
-            { "path": "<PROJECT>/ElementX/Resources/Models", "target-membership": [ "ElementX/resources" ] },
             {
               "kind": "group",
               "path": "Localizations",
@@ -4911,10 +4915,6 @@
           "product-name": "Version",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "package": "argmax-oss-swift",
-          "product-name": "WhisperKit",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
           "package": "element-call-ios",
           "product-name": "ElementCall",
           "build-phase": { "build-phase": "frameworks" },
@@ -5127,7 +5127,7 @@
       "id": "32C23C8D224D46EFE62AFAD0",
       "product": "Products/UnitTests.xctest",
       "product-type": "bundle.unit-test",
-      "legacy-team-id": "7J4U792NQT",
+      "legacy-team-id": "5FNTAQXJV9",
       "dependencies": [
         "ElementX",
         "MapLibreInterface",
@@ -5183,7 +5183,7 @@
       "id": "7A17BE29BAC81ADBAC6349D9",
       "product": "Products/PreviewTests.xctest",
       "product-type": "bundle.unit-test",
-      "legacy-team-id": "7J4U792NQT",
+      "legacy-team-id": "5FNTAQXJV9",
       "dependencies": [
         "ElementX",
       ],
@@ -5226,7 +5226,7 @@
       "id": "0E28CD62691FDBC63147D5E3",
       "product": "Products/UITests.xctest",
       "product-type": "bundle.ui-testing",
-      "legacy-team-id": "7J4U792NQT",
+      "legacy-team-id": "5FNTAQXJV9",
       "test-host-target": "ElementX",
       "dependencies": [
         "ElementX",
@@ -5314,7 +5314,7 @@
       "id": "D3DB351B7FBE0F49649171FC",
       "product": "Products/IntegrationTests.xctest",
       "product-type": "bundle.ui-testing",
-      "legacy-team-id": "7J4U792NQT",
+      "legacy-team-id": "5FNTAQXJV9",
       "test-host-target": "ElementX",
       "dependencies": [
         "ElementX",
@@ -5380,7 +5380,7 @@
       "id": "C0C687DE1D270F9895FEE186",
       "product": "Products/AccessibilityTests.xctest",
       "product-type": "bundle.ui-testing",
-      "legacy-team-id": "7J4U792NQT",
+      "legacy-team-id": "5FNTAQXJV9",
       "test-host-target": "ElementX",
       "dependencies": [
         "ElementX",
@@ -5420,7 +5420,7 @@
       "id": "96435A765678A64A956EE59C",
       "product": "Products/MapLibreInterface.framework",
       "product-type": "framework",
-      "legacy-team-id": "7J4U792NQT",
+      "legacy-team-id": "5FNTAQXJV9",
       "build-phases": [
         "compile-sources",
       ],
@@ -5451,7 +5451,7 @@
       "id": "392E7AA23D7BA2CEEB25CF73",
       "product": "Products/MapLibreShim.framework",
       "product-type": "framework",
-      "legacy-team-id": "7J4U792NQT",
+      "legacy-team-id": "5FNTAQXJV9",
       "dependencies": [
         "MapLibreInterface",
       ],
@@ -5493,7 +5493,7 @@
       "id": "676A87694F0F247B2AF1A142",
       "product": "Products/libMatrixRustSDKMocks.a",
       "product-type": "library.static",
-      "legacy-team-id": "7J4U792NQT",
+      "legacy-team-id": "5FNTAQXJV9",
       "dependencies": [
         { "kind": "package", "package": "matrix-rust-components-swift", "product-name": "MatrixRustSDK" },
       ],
@@ -5527,7 +5527,7 @@
       "name": "Periphery",
       "id": "F8E276FD6DC43EADB85241BC",
       "kind": "aggregate",
-      "legacy-team-id": "7J4U792NQT",
+      "legacy-team-id": "5FNTAQXJV9",
       "build-phases": [
         {
           "kind": "script",
@@ -5547,11 +5547,11 @@
   "build-settings": {
     "ALWAYS_SEARCH_USER_PATHS": "NO",
     "APP_DISPLAY_NAME": "Element X",
-    "APP_GROUP_IDENTIFIER": "group.io.element",
+    "APP_GROUP_IDENTIFIER": "group.com.mrrobot.elementx2026",
     "APP_NAME": "ElementX",
     "ARCHS": "arm64",
     "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "colors/accent-color",
-    "BASE_BUNDLE_IDENTIFIER": "io.element.elementx",
+    "BASE_BUNDLE_IDENTIFIER": "com.mrrobot.elementx2026",
     "CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED": "YES",
     "CLANG_ANALYZER_NONNULL": "YES",
     "CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION": "YES_AGGRESSIVE",
@@ -5582,15 +5582,11 @@
     "CLANG_WARN_UNGUARDED_AVAILABILITY": "YES_AGGRESSIVE",
     "CLANG_WARN_UNREACHABLE_CODE": "YES",
     "CLANG_WARN__DUPLICATE_METHOD_MATCH": "YES",
-    "CLASSIC_APP_DEEP_LINK_URL": "element://open",
-    "CLASSIC_APP_GROUP_IDENTIFIER": "group.im.vector",
-    "CLASSIC_APP_KEYCHAIN_ACCESS_GROUP_IDENTIFIER": "$(DEVELOPMENT_TEAM).im.vector.app.keychain.shared",
-    "CLASSIC_APP_KEYCHAIN_SERVICE_IDENTIFIER": "im.vector.app.encryption-manager-service",
     "COPY_PHASE_STRIP": "NO",
     "CURRENT_PROJECT_VERSION": "1",
     "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
     "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
-    "DEVELOPMENT_TEAM": "7J4U792NQT",
+    "DEVELOPMENT_TEAM": "5FNTAQXJV9",
     "ENABLE_BITCODE": "NO",
     "ENABLE_NS_ASSERTIONS[config=Release]": "NO",
     "ENABLE_STRICT_OBJC_MSGSEND": "YES",

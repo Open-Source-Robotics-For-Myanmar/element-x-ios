@@ -10,9 +10,11 @@ import Foundation
 /// The speech recognition options offered in the message composer.
 nonisolated enum ASRModel: String, CaseIterable, Identifiable {
     case appleSpeech
-    case whisperLargeV3
-    case whisperSmall
     case geminiTranscribe
+    case openAITranscribe
+    case openCodeTranscribe
+    
+    static let selectedModelUserDefaultsKey = "selectedASRModel"
     
     var id: String { rawValue }
     
@@ -20,12 +22,12 @@ nonisolated enum ASRModel: String, CaseIterable, Identifiable {
         switch self {
         case .appleSpeech:
             return UntranslatedL10n.screenBurmeseAsrModelAppleTitle
-        case .whisperLargeV3:
-            return UntranslatedL10n.screenBurmeseAsrModelLargeTitle
-        case .whisperSmall:
-            return UntranslatedL10n.screenBurmeseAsrModelSmallTitle
         case .geminiTranscribe:
             return UntranslatedL10n.screenBurmeseAsrModelGeminiTitle
+        case .openAITranscribe:
+            return UntranslatedL10n.screenBurmeseAsrModelOpenAiTitle
+        case .openCodeTranscribe:
+            return UntranslatedL10n.screenBurmeseAsrModelOpenCodeTitle
         }
     }
     
@@ -33,41 +35,25 @@ nonisolated enum ASRModel: String, CaseIterable, Identifiable {
         switch self {
         case .appleSpeech:
             return UntranslatedL10n.screenBurmeseAsrModelAppleDetail
-        case .whisperLargeV3:
-            return UntranslatedL10n.screenBurmeseAsrModelLargeDetail
-        case .whisperSmall:
-            return UntranslatedL10n.screenBurmeseAsrModelSmallDetail
         case .geminiTranscribe:
             return UntranslatedL10n.screenBurmeseAsrModelGeminiDetail
+        case .openAITranscribe:
+            return UntranslatedL10n.screenBurmeseAsrModelOpenAiDetail
+        case .openCodeTranscribe:
+            return UntranslatedL10n.screenBurmeseAsrModelOpenCodeDetail
         }
     }
     
-    var isLocal: Bool {
-        self != .geminiTranscribe
-    }
-    
-    /// Only bundled Whisper models need an explicit Load Model step.
-    var requiresModelLoad: Bool {
-        self == .whisperLargeV3 || self == .whisperSmall
-    }
-    
-    /// Folder name inside Models/ and model name passed to WhisperKit.
-    var whisperFolderName: String? {
-        switch self {
-        case .whisperLargeV3:
-            return "openai_whisper-large-v3_947MB"
-        case .whisperSmall:
-            return "openai_whisper-small_216MB"
-        case .appleSpeech, .geminiTranscribe:
-            return nil
-        }
+    var isCloud: Bool {
+        self != .appleSpeech
     }
 }
 
 nonisolated enum ASREngineKind: String, Sendable {
     case appleSpeech = "Apple Speech"
-    case whisperKit = "WhisperKit"
     case gemini = "Gemini cloud"
+    case openAI = "OpenAI cloud"
+    case openCode = "OpenCode cloud"
 }
 
 nonisolated enum ASRError: LocalizedError, Equatable {
@@ -77,9 +63,16 @@ nonisolated enum ASRError: LocalizedError, Equatable {
     case onDeviceRecognitionUnsupported
     case emptyRecording
     case noTranscript
-    case whisperKitNotLinked
     case geminiAPIKeyMissing
     case geminiRequestFailed(String)
+    case openAIAPIKeyMissing
+    case openAIRequestFailed(String)
+    case openCodeAPIKeyMissing
+    case openCodeRequestFailed(String)
+    case translationFailed(String)
+    case emptyTranslation
+    case burmeseTranslationAPIKeyMissing
+    case burmeseVoiceUnavailable
     case cancelled
     case underlying(String)
     
@@ -97,12 +90,26 @@ nonisolated enum ASRError: LocalizedError, Equatable {
             return UntranslatedL10n.errorBurmeseAsrEmptyRecording
         case .noTranscript:
             return UntranslatedL10n.errorBurmeseAsrNoTranscript
-        case .whisperKitNotLinked:
-            return UntranslatedL10n.errorBurmeseAsrWhisperkitNotLinked
         case .geminiAPIKeyMissing:
             return UntranslatedL10n.errorBurmeseAsrGeminiApiKeyMissing
         case .geminiRequestFailed(let message):
             return UntranslatedL10n.errorBurmeseAsrGeminiRequestFailed(message)
+        case .openAIAPIKeyMissing:
+            return UntranslatedL10n.errorBurmeseAsrOpenAiApiKeyMissing
+        case .openAIRequestFailed(let message):
+            return UntranslatedL10n.errorBurmeseAsrOpenAiRequestFailed(message)
+        case .openCodeAPIKeyMissing:
+            return UntranslatedL10n.errorBurmeseAsrOpenCodeApiKeyMissing
+        case .openCodeRequestFailed(let message):
+            return UntranslatedL10n.errorBurmeseAsrOpenCodeRequestFailed(message)
+        case .translationFailed(let message):
+            return UntranslatedL10n.errorBurmeseAsrTranslationFailed(message)
+        case .emptyTranslation:
+            return UntranslatedL10n.errorBurmeseAsrEmptyTranslation
+        case .burmeseTranslationAPIKeyMissing:
+            return UntranslatedL10n.errorBurmeseAsrBurmeseTranslationApiKeyMissing
+        case .burmeseVoiceUnavailable:
+            return UntranslatedL10n.errorBurmeseAsrBurmeseVoiceUnavailable
         case .cancelled:
             return UntranslatedL10n.errorBurmeseAsrCancelled
         case .underlying(let message):
@@ -113,9 +120,46 @@ nonisolated enum ASRError: LocalizedError, Equatable {
 
 nonisolated protocol BurmeseASRService: AnyObject, Sendable {
     var kind: ASREngineKind { get }
-    var isModelLoaded: Bool { get }
     var lastComputeReport: ComputeReport? { get }
     func prepare() async throws
     func transcribe(audioURL: URL) async throws -> String
+    func translateToEnglish(_ text: String) async throws -> String
+    func translateToBurmese(_ text: String) async throws -> String
     func cancel()
+}
+
+nonisolated struct ProviderRequestFailure: Error, Sendable {
+    let statusCode: Int
+    let message: String
+    
+    /// True when the provider says the requested model was removed/deprecated so another model can be tried.
+    var isModelUnavailable: Bool {
+        if [404, 410].contains(statusCode) {
+            return true
+        }
+        let lowercased = message.lowercased()
+        let markers = ["no longer available",
+                       "not found",
+                       "deprecated",
+                       "update your code",
+                       "unsupported model",
+                       "model_not_found",
+                       "unknown model",
+                       "not supported"]
+        return markers.contains { lowercased.contains($0) }
+    }
+}
+
+nonisolated enum TranslationPrompt {
+    static let systemInstruction = """
+    You translate Burmese (and mixed Burmese-English) speech transcripts into clear, natural English for a chat message. \
+    Translate all Burmese text into English. Keep names, technical terms, shell commands, code, URLs, numbers, and punctuation intact. \
+    Do not answer, summarize, explain, or add commentary. Return only the English translation.
+    """
+    
+    static let burmeseSystemInstruction = """
+    You translate English (and mixed English-Burmese) chat replies, including technical explanations and command output, into clear, natural Burmese. \
+    Translate all English prose into Burmese. Keep code blocks, inline code, shell commands, file paths, URLs, numbers, Markdown structure, and technical identifiers unchanged. \
+    Do not answer, summarize, explain, or add commentary. Return only the Burmese translation.
+    """
 }

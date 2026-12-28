@@ -12,6 +12,8 @@ import MatrixRustSDK
 final class RoomTimelineItemViewState: Identifiable, Equatable, ObservableObject {
     @Published var type: RoomTimelineItemType
     @Published var groupStyle: TimelineGroupStyle
+    @Published var aiReplyTranslationState: AIReplyTranslationState = .idle
+    @Published var isAISpeaking = false
     
     /// Contains all the identification info of the item, `uniqueID`, `eventID` and `transactionID`
     var identifier: TimelineItemIdentifier {

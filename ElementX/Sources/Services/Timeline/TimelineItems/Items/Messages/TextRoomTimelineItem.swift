@@ -31,6 +31,20 @@ nonisolated struct TextRoomTimelineItem: TextBasedRoomTimelineItem, Equatable {
         .text(content)
     }
     
+    /// True for an incoming bot reply to a message that invoked `!ai <prompt>`.
+    /// The bot attaches a Matrix reply relation to every chunk of its `!ai` responses.
+    var isAIReply: Bool {
+        guard !isOutgoing,
+              case let .loaded(sender, _, eventContent) = properties.replyDetails,
+              sender.id != self.sender.id,
+              case let .message(.text(textContent)) = eventContent else {
+            return false
+        }
+        
+        let body = textContent.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        return body == "!ai" || body.hasPrefix("!ai ") || body.hasPrefix("!ai\n") || body.hasPrefix("!ai\t")
+    }
+    
     var links: [URL] {
         guard let attributedString = content.formattedBody else {
             return []

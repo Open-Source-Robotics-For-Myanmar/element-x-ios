@@ -29,7 +29,10 @@ struct RoomTimelineItemView: View {
     @ViewBuilder private var timelineView: some View {
         switch viewState.type {
         case .text(let item):
-            TextRoomTimelineView(timelineItem: item, linkMetadata: linkMetadataForItem(item))
+            TextRoomTimelineView(timelineItem: item,
+                                 linkMetadata: linkMetadataForItem(item),
+                                 aiReplyTranslationState: viewState.aiReplyTranslationState,
+                                 isAISpeaking: viewState.isAISpeaking)
         case .separator(let item):
             SeparatorRoomTimelineView(timelineItem: item)
         case .image(let item):

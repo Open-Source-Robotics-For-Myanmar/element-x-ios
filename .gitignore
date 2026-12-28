@@ -39,7 +39,3 @@ Components/Secrets/vendor/*
 
 # Local SDK development override
 matrix-rust-components-swift
-
-# Bundled WhisperKit CoreML models (download separately)
-ElementX/Resources/Models/*
-!ElementX/Resources/Models/.gitkeep

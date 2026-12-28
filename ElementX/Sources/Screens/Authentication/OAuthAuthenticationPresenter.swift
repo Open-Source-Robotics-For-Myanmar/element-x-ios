@@ -43,6 +43,7 @@ class OAuthAuthenticationPresenter: NSObject {
     }
     
     private var activeRequest: Request?
+    private var loopbackReceiver: OAuthLoopbackReceiver?
     
     init(authenticationService: AuthenticationServiceProtocol,
          redirectURL: URL,
@@ -70,9 +71,34 @@ class OAuthAuthenticationPresenter: NSObject {
         defer { continuation.finish() }
         
         let authenticationURL = presenterHook.update(oAuthData.url, homeserver: oAuthData.homeserver)
+        let usesLoopback = redirectURL.scheme == "http"
+        
+        if usesLoopback {
+            let receiver = OAuthLoopbackReceiver(redirectURL: redirectURL) { [weak self] url in
+                Task { @MainActor [weak self] in
+                    self?.handleUniversalLinkCallback(url)
+                }
+            }
+            do {
+                try receiver.start()
+                loopbackReceiver = receiver
+            } catch {
+                MXLog.error("Failed to start OAuth loopback listener: \(error)")
+                await authenticationService.abortOAuthLogin(data: oAuthData)
+                return .failure(.oAuthError(.unknown))
+            }
+        }
+        defer {
+            loopbackReceiver?.stop()
+            loopbackReceiver = nil
+        }
+        
+        let callback: ASWebAuthenticationSession.Callback = usesLoopback
+            ? .customScheme(InfoPlistReader.main.bundleIdentifier)
+            : .oAuthRedirectURL(redirectURL)
         
         let response = await withCheckedContinuation { continuation in
-            let session = ASWebAuthenticationSession(url: authenticationURL, callback: .oAuthRedirectURL(redirectURL)) { url, error in
+            let session = ASWebAuthenticationSession(url: authenticationURL, callback: callback) { url, error in
                 MXLog.info("Handling callback from the session.")
                 continuation.resume(returning: Response(url: url, isExternal: false, error: error))
             }
@@ -192,6 +218,8 @@ extension ASWebAuthenticationSession.Callback {
     static func oAuthRedirectURL(_ url: URL) -> Self {
         if url.scheme == "https", let host = url.host() {
             .https(host: host, path: url.path())
+        } else if url.scheme == "http" {
+            .customScheme(InfoPlistReader.main.bundleIdentifier)
         } else if let scheme = url.scheme {
             .customScheme(scheme)
         } else {

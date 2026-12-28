@@ -6,6 +6,7 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+import Compound
 import Foundation
 import OrderedCollections
 import SwiftUI
@@ -15,12 +16,19 @@ struct TextRoomTimelineView: View {
     
     @Environment(\.timelineContext) private var context
     let timelineItem: TextRoomTimelineItem
+    let aiReplyTranslationState: AIReplyTranslationState
+    let isAISpeaking: Bool
     
     @State private var linkMetadata: OrderedDictionary<URL, LinkMetadataProviderItem>
     
-    init(timelineItem: TextRoomTimelineItem, linkMetadata: OrderedDictionary<URL, LinkMetadataProviderItem> = [:]) {
+    init(timelineItem: TextRoomTimelineItem,
+         linkMetadata: OrderedDictionary<URL, LinkMetadataProviderItem> = [:],
+         aiReplyTranslationState: AIReplyTranslationState = .idle,
+         isAISpeaking: Bool = false) {
         self.timelineItem = timelineItem
         self.linkMetadata = linkMetadata
+        self.aiReplyTranslationState = aiReplyTranslationState
+        self.isAISpeaking = isAISpeaking
     }
     
     var body: some View {
@@ -47,10 +55,77 @@ struct TextRoomTimelineView: View {
                     .frame(maxWidth: TimelineMediaFrame.maxLinkPreviewWidth)
                     .padding(.bottom, 16)
                 }
+                
+                if timelineItem.isAIReply {
+                    aiReplyTranslationSection
+                }
             }
         }
         // Fetches again once the room's encryption state is known and its mode changes.
         .task(id: context?.viewState.linkPreviewsMode) { await fetchLinkPreviews() }
+    }
+    
+    private var aiReplyTranslationSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Divider()
+            switch aiReplyTranslationState {
+            case .idle:
+                Button {
+                    context?.send(viewAction: .translateAIReply(itemID: timelineItem.id))
+                } label: {
+                    Label(UntranslatedL10n.screenBurmeseAsrReplyTranslateAndRead, systemImage: "character.bubble")
+                        .font(.compound.bodySM)
+                        .foregroundStyle(.compound.textLinkExternal)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(UntranslatedL10n.a11yBurmeseAsrReplyTranslate)
+            case .loading:
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(.compound.iconAccentTertiary)
+                    Text(UntranslatedL10n.screenBurmeseAsrReplyTranslating)
+                        .font(.compound.bodySM)
+                        .foregroundStyle(.compound.textSecondary)
+                }
+            case .loaded(let translation):
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(UntranslatedL10n.screenBurmeseAsrReplyTitle)
+                        .font(.compound.bodyXSSemibold)
+                        .foregroundStyle(.compound.textSecondary)
+                    Text(translation)
+                        .font(.compound.bodyMD)
+                        .foregroundStyle(.compound.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button {
+                        context?.send(viewAction: .toggleAIReplySpeech(itemID: timelineItem.id))
+                    } label: {
+                        Label(isAISpeaking ? UntranslatedL10n.screenBurmeseAsrReplyStopReading : UntranslatedL10n.screenBurmeseAsrReplyReadAloud,
+                              systemImage: isAISpeaking ? "stop.circle.fill" : "speaker.wave.2.fill")
+                            .font(.compound.bodySM)
+                            .foregroundStyle(.compound.textLinkExternal)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isAISpeaking ? UntranslatedL10n.a11yBurmeseAsrReplyStop : UntranslatedL10n.a11yBurmeseAsrReplySpeak)
+                }
+            case .failed(let message):
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(message)
+                        .font(.compound.bodySM)
+                        .foregroundStyle(.compound.textCriticalPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button {
+                        context?.send(viewAction: .translateAIReply(itemID: timelineItem.id))
+                    } label: {
+                        Label(UntranslatedL10n.screenBurmeseAsrReplyRetry, systemImage: "arrow.clockwise")
+                            .font(.compound.bodySM)
+                            .foregroundStyle(.compound.textLinkExternal)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.top, 2)
     }
     
     private func fetchLinkPreviews() async {

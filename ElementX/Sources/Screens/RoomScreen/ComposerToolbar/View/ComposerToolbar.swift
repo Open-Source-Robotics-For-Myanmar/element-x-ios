@@ -148,6 +148,8 @@ struct ComposerToolbar: View {
                         .scaledPadding(.vertical, buttonVerticalPadding, relativeTo: .compound.headingLG)
                     burmeseASRButton
                         .scaledPadding(.vertical, buttonVerticalPadding, relativeTo: .compound.headingLG)
+                    messageModeButton
+                        .scaledPadding(.vertical, buttonVerticalPadding, relativeTo: .compound.headingLG)
                 }
                 messageComposer
             }
@@ -171,6 +173,23 @@ struct ComposerToolbar: View {
         .buttonStyle(ComposerToolbarButtonStyle())
         .accessibilityLabel(UntranslatedL10n.a11yBurmeseAsrOpen)
         .accessibilityIdentifier(A11yIdentifiers.roomScreen.composerToolbar.burmeseASR)
+    }
+    
+    private var messageModeButton: some View {
+        Button {
+            context.send(viewAction: .toggleMessageMode)
+        } label: {
+            Text(context.viewState.messageMode.label)
+                .font(.system(size: Compound.supportsGlass ? 14 : 13, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.compound.textPrimary)
+                .padding(.horizontal, 9)
+                .frame(height: Compound.supportsGlass ? 44 : 32)
+                .background(.compound.bgSubtleSecondary, in: .capsule)
+                .overlay(Capsule().stroke(Color.compound.borderInteractiveSecondary, lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(context.viewState.messageMode.accessibilityLabel)
+        .accessibilityIdentifier(A11yIdentifiers.roomScreen.composerToolbar.messageMode)
     }
     
     private var closeRTEButton: some View {

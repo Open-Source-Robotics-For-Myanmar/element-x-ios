@@ -13,8 +13,8 @@ struct BurmeseASRSheet: View {
     let onInsertTranscript: (String) -> Void
     
     @Environment(\.dismiss) private var dismiss
-    @State private var geminiKeyInput = ""
-    @State private var geminiKeyMessage: String?
+    @State private var apiKeyInput = ""
+    @State private var apiKeyMessage: String?
     
     var body: some View {
         VStack(spacing: 0) {
@@ -34,6 +34,10 @@ struct BurmeseASRSheet: View {
         .background(Color.compound.bgCanvasDefault)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .onChange(of: controller.selectedModel) { _, _ in
+            apiKeyInput = ""
+            apiKeyMessage = nil
+        }
         .onChange(of: controller.state) { _, newState in
             guard newState == .preview, !controller.transcript.isEmpty else { return }
             let text = controller.transcript
@@ -80,71 +84,14 @@ struct BurmeseASRSheet: View {
                 .foregroundStyle(.compound.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             
-            if controller.selectedModel.requiresModelLoad {
-                localModelControls
-            } else if controller.selectedModel == .geminiTranscribe {
-                geminiKeyControls
+            if controller.selectedModel.isCloud {
+                cloudKeyControls(for: controller.selectedModel)
             } else {
                 appleSpeechControls
             }
         }
         .padding(14)
         .background(Color.compound.bgSubtleSecondary, in: RoundedRectangle(cornerRadius: 16))
-    }
-    
-    private var localModelControls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionTitle(UntranslatedL10n.screenBurmeseAsrComputeUnits)
-            
-            Picker(UntranslatedL10n.screenBurmeseAsrComputeUnits, selection: $controller.computePreference) {
-                ForEach(WhisperComputePreference.allCases) { preference in
-                    Text(preference.rawValue).tag(preference)
-                }
-            }
-            .pickerStyle(.segmented)
-            .disabled(controller.isBusy)
-            
-            if controller.isModelLoading {
-                VStack(alignment: .leading, spacing: 6) {
-                    ProgressView(value: controller.modelLoadProgress)
-                        .tint(.compound.iconAccentTertiary)
-                    Text("\(controller.modelLoadPercent)% · \(controller.modelLoadStage)")
-                        .font(.compound.bodyXS)
-                        .foregroundStyle(.compound.textSecondary)
-                }
-                Button(L10n.actionCancel) {
-                    controller.cancelModelLoad()
-                }
-                .buttonStyle(.compound(.secondary, size: .medium))
-            } else if controller.isModelLoaded {
-                Label(UntranslatedL10n.screenBurmeseAsrModelReady, icon: \.checkCircle)
-                    .font(.compound.bodySMSemibold)
-                    .foregroundStyle(.compound.textPrimary)
-                Button(UntranslatedL10n.screenBurmeseAsrUnloadModel) {
-                    controller.unloadModel()
-                }
-                .buttonStyle(.compound(.secondary, size: .medium))
-                .disabled(controller.isBusy || controller.isRecording)
-            } else {
-                Button(UntranslatedL10n.screenBurmeseAsrLoadModel) {
-                    controller.loadModel()
-                }
-                .buttonStyle(.compound(.primary, size: .medium))
-                .disabled(controller.isBusy || controller.isRecording)
-            }
-            
-            if let error = controller.modelLoadError {
-                Text(error)
-                    .font(.compound.bodyXS)
-                    .foregroundStyle(.compound.textCriticalPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            
-            Text(UntranslatedL10n.screenBurmeseAsrCoremlProgressHint)
-                .font(.compound.bodyXS)
-                .foregroundStyle(.compound.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
     
     private var appleSpeechControls: some View {
@@ -159,23 +106,23 @@ struct BurmeseASRSheet: View {
         }
     }
     
-    private var geminiKeyControls: some View {
+    private func cloudKeyControls(for model: ASRModel) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle(UntranslatedL10n.screenBurmeseAsrGeminiApiKey)
+            sectionTitle(apiKeyTitle(for: model))
             
             HStack(spacing: 8) {
-                CompoundIcon(controller.hasGeminiKey ? \.checkCircle : \.key,
+                CompoundIcon(controller.hasAPIKey(for: model) ? \.checkCircle : \.key,
                              size: .small,
                              relativeTo: .compound.bodyMD)
-                    .foregroundStyle(controller.hasGeminiKey ? .compound.iconSuccessPrimary : .compound.iconSecondary)
-                Text(controller.hasGeminiKey ? UntranslatedL10n.screenBurmeseAsrGeminiKeySaved : UntranslatedL10n.screenBurmeseAsrGeminiKeyMissing)
+                    .foregroundStyle(controller.hasAPIKey(for: model) ? .compound.iconSuccessPrimary : .compound.iconSecondary)
+                Text(controller.hasAPIKey(for: model) ? UntranslatedL10n.screenBurmeseAsrKeySaved : UntranslatedL10n.screenBurmeseAsrKeyMissing)
                     .font(.compound.bodySMSemibold)
                     .foregroundStyle(.compound.textPrimary)
                 Spacer()
-                if controller.hasGeminiKey {
+                if controller.hasAPIKey(for: model) {
                     Button(L10n.actionRemove) {
-                        controller.removeGeminiKey()
-                        geminiKeyMessage = nil
+                        controller.removeAPIKey(for: model)
+                        apiKeyMessage = nil
                     }
                     .buttonStyle(.compound(.secondary, size: .small))
                     .disabled(controller.isBusy || controller.isRecording)
@@ -183,7 +130,7 @@ struct BurmeseASRSheet: View {
             }
             
             HStack(spacing: 8) {
-                SecureField(UntranslatedL10n.screenBurmeseAsrGeminiKeyPlaceholder, text: $geminiKeyInput)
+                SecureField(apiKeyPlaceholder(for: model), text: $apiKeyInput)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .font(.compound.bodyMD)
@@ -192,32 +139,32 @@ struct BurmeseASRSheet: View {
                     .disabled(controller.isBusy || controller.isRecording)
                 
                 Button(L10n.actionSave) {
-                    let saved = controller.saveGeminiKey(geminiKeyInput)
+                    let saved = controller.saveAPIKey(apiKeyInput, for: model)
                     if saved {
-                        geminiKeyInput = ""
-                        geminiKeyMessage = UntranslatedL10n.screenBurmeseAsrGeminiSavedMessage
+                        apiKeyInput = ""
+                        apiKeyMessage = UntranslatedL10n.screenBurmeseAsrKeySavedMessage
                     } else {
-                        geminiKeyMessage = UntranslatedL10n.screenBurmeseAsrGeminiSaveFailed
+                        apiKeyMessage = UntranslatedL10n.screenBurmeseAsrKeySaveFailed
                     }
                 }
                 .buttonStyle(.compound(.primary, size: .small))
                 .disabled(controller.isBusy || controller.isRecording)
             }
             
-            if let geminiKeyMessage {
-                Text(geminiKeyMessage)
+            if let apiKeyMessage {
+                Text(apiKeyMessage)
                     .font(.compound.bodyXS)
                     .foregroundStyle(.compound.textSecondary)
             }
             
-            if let apiKeyURL = URL(string: "https://aistudio.google.com/apikey") {
-                Link(destination: apiKeyURL) {
-                    Text(UntranslatedL10n.screenBurmeseAsrGeminiGetKey)
+            if let url = apiKeyURL(for: model) {
+                Link(destination: url) {
+                    Text(apiKeyLinkLabel(for: model))
                         .font(.compound.bodySMSemibold)
                 }
             }
             
-            Text(UntranslatedL10n.screenBurmeseAsrGeminiFreeTierHint)
+            Text(apiKeyHint(for: model))
                 .font(.compound.bodyXS)
                 .foregroundStyle(.compound.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -262,12 +209,6 @@ struct BurmeseASRSheet: View {
             }
             .frame(height: 54)
             .animation(.easeInOut(duration: 0.15), value: showsWaveform)
-            
-            if controller.selectedModel.requiresModelLoad, !controller.isModelLoaded, !controller.isModelLoading {
-                Text(UntranslatedL10n.screenBurmeseAsrLoadModelFirstHint)
-                    .font(.compound.bodyXS)
-                    .foregroundStyle(.compound.textSecondary)
-            }
             
             if controller.isTranscribing {
                 HStack(spacing: 6) {
@@ -319,9 +260,6 @@ struct BurmeseASRSheet: View {
     }
     
     private var statusColor: Color {
-        if controller.isModelLoading {
-            return .compound.iconAccentTertiary
-        }
         switch controller.state {
         case .idle:
             return .compound.iconSecondary
@@ -329,7 +267,7 @@ struct BurmeseASRSheet: View {
             return .compound.iconAccentTertiary
         case .recording:
             return .compound.iconCriticalPrimary
-        case .transcribing:
+        case .transcribing, .translating:
             return .compound.iconAccentTertiary
         case .preview:
             return .compound.iconSuccessPrimary
@@ -343,6 +281,73 @@ struct BurmeseASRSheet: View {
             .font(.compound.bodyXSSemibold)
             .tracking(0.8)
             .foregroundStyle(.compound.textSecondary)
+    }
+    
+    private func apiKeyTitle(for model: ASRModel) -> String {
+        switch model {
+        case .geminiTranscribe:
+            return UntranslatedL10n.screenBurmeseAsrGeminiApiKey
+        case .openAITranscribe:
+            return UntranslatedL10n.screenBurmeseAsrOpenAiApiKey
+        case .openCodeTranscribe:
+            return UntranslatedL10n.screenBurmeseAsrOpenCodeApiKey
+        case .appleSpeech:
+            return ""
+        }
+    }
+    
+    private func apiKeyPlaceholder(for model: ASRModel) -> String {
+        switch model {
+        case .geminiTranscribe:
+            return UntranslatedL10n.screenBurmeseAsrGeminiKeyPlaceholder
+        case .openAITranscribe:
+            return UntranslatedL10n.screenBurmeseAsrOpenAiKeyPlaceholder
+        case .openCodeTranscribe:
+            return UntranslatedL10n.screenBurmeseAsrOpenCodeKeyPlaceholder
+        case .appleSpeech:
+            return ""
+        }
+    }
+    
+    private func apiKeyURL(for model: ASRModel) -> URL? {
+        let urlString: String
+        switch model {
+        case .geminiTranscribe:
+            urlString = "https://aistudio.google.com/apikey"
+        case .openAITranscribe:
+            urlString = "https://platform.openai.com/api-keys"
+        case .openCodeTranscribe:
+            urlString = "https://opencode.ai/console"
+        case .appleSpeech:
+            return nil
+        }
+        return URL(string: urlString)
+    }
+    
+    private func apiKeyLinkLabel(for model: ASRModel) -> String {
+        switch model {
+        case .geminiTranscribe:
+            return UntranslatedL10n.screenBurmeseAsrGeminiGetKey
+        case .openAITranscribe:
+            return UntranslatedL10n.screenBurmeseAsrOpenAiGetKey
+        case .openCodeTranscribe:
+            return UntranslatedL10n.screenBurmeseAsrOpenCodeGetKey
+        case .appleSpeech:
+            return ""
+        }
+    }
+    
+    private func apiKeyHint(for model: ASRModel) -> String {
+        switch model {
+        case .geminiTranscribe:
+            return UntranslatedL10n.screenBurmeseAsrGeminiFreeTierHint
+        case .openAITranscribe:
+            return UntranslatedL10n.screenBurmeseAsrOpenAiHint
+        case .openCodeTranscribe:
+            return UntranslatedL10n.screenBurmeseAsrOpenCodeHint
+        case .appleSpeech:
+            return ""
+        }
     }
 }
 

@@ -213,6 +213,7 @@ enum A11yIdentifiers {
             let openComposeOptions = "composer_toolbar-open_compose_options"
             let closeFormattingOptions = "composer_toolbar-close-formatting-options"
             let burmeseASR = "composer_toolbar-burmese_asr"
+            let messageMode = "composer_toolbar-message_mode"
         }
         
         let timelineItemActionMenuAction = TimelineItemActionMenuAction()

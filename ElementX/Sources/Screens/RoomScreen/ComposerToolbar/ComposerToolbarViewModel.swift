@@ -16,6 +16,8 @@ import WysiwygComposer
 typealias ComposerToolbarViewModelType = StateStoreViewModel<ComposerToolbarViewState, ComposerToolbarViewAction>
 
 final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerToolbarViewModelProtocol {
+    private static let messageModeDefaultsKey = "composerMessageMode"
+    
     private var initialText: String?
     private let wysiwygViewModel: WysiwygComposerViewModel
     private let completionSuggestionService: CompletionSuggestionServiceProtocol
@@ -94,6 +96,8 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
                 self?.process(viewAction: .sendMessage)
             }
         ]
+        
+        loadSavedMessageMode()
         
         if let imagePackProvider {
             Task { [weak self] in
@@ -226,10 +230,7 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
                 }
                 
                 if context.composerFormattingEnabled {
-                    actionsSubject.send(.sendMessage(plain: wysiwygViewModel.content.markdown,
-                                                     html: wysiwygViewModel.content.html,
-                                                     mode: state.composerMode,
-                                                     intentionalMentions: wysiwygViewModel.getMentionsState().toIntentionalMentions()))
+                    sendRichTextComposerContent()
                 } else {
                     sendPlainComposerText()
                 }
@@ -264,6 +265,10 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
             handleSuggestion(suggestion)
         case .insertTranscribedText(let text):
             insertTranscribedText(text)
+        case .toggleMessageMode:
+            let messageMode = state.messageMode.toggled
+            state.messageMode = messageMode
+            UserDefaults.standard.set(messageMode.rawValue, forKey: Self.messageModeDefaultsKey)
         case .voiceMessage(let voiceMessageAction):
             processVoiceMessageAction(voiceMessageAction)
         case .plainComposerTextChanged:
@@ -336,6 +341,13 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
     }
     
     // MARK: - Private
+    
+    private func loadSavedMessageMode() {
+        if let savedMode = UserDefaults.standard.string(forKey: Self.messageModeDefaultsKey),
+           let messageMode = ComposerMessageMode(rawValue: savedMode) {
+            state.messageMode = messageMode
+        }
+    }
     
     private func handleLoadDraft(_ draft: ComposerDraftProxy) {
         if let html = draft.htmlText {
@@ -493,9 +505,44 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
     
     private func sendPlainComposerText() {
         let plainComposerContent = plainComposerContent
-        actionsSubject.send(.sendMessage(plain: plainComposerContent.text, html: nil,
+        let plainText = applyingMessageModePrefix(to: plainComposerContent.text)
+        actionsSubject.send(.sendMessage(plain: plainText, html: nil,
                                          mode: state.composerMode,
                                          intentionalMentions: .init(userIDs: plainComposerContent.mentionedUserIDs, atRoom: plainComposerContent.containsAtRoomMention)))
+    }
+    
+    private func sendRichTextComposerContent() {
+        let markdown = wysiwygViewModel.content.markdown
+        let html = wysiwygViewModel.content.html
+        let (prefixedMarkdown, prefixedHTML) = applyingMessageModePrefix(markdown: markdown, html: html)
+        actionsSubject.send(.sendMessage(plain: prefixedMarkdown,
+                                         html: prefixedHTML,
+                                         mode: state.composerMode,
+                                         intentionalMentions: wysiwygViewModel.getMentionsState().toIntentionalMentions()))
+    }
+    
+    private func applyingMessageModePrefix(to text: String) -> String {
+        guard state.composerMode.isComposingNewMessage, !hasMessagePrefix(text) else { return text }
+        return state.messageMode.prefix + text
+    }
+    
+    private func applyingMessageModePrefix(markdown: String, html: String?) -> (String, String?) {
+        guard state.composerMode.isComposingNewMessage, !hasMessagePrefix(markdown) else { return (markdown, html) }
+        let prefix = state.messageMode.prefix
+        return (prefix + markdown, html.map { prefixHTML($0, with: prefix) })
+    }
+    
+    private func hasMessagePrefix(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ComposerMessageMode.allCases.contains { trimmed.hasPrefix($0.prefix) || trimmed == $0.label }
+    }
+    
+    private func prefixHTML(_ html: String, with prefix: String) -> String {
+        guard html.hasPrefix("<p"), let tagEnd = html.firstIndex(of: ">") else {
+            return prefix + html
+        }
+        let insertionIndex = html.index(after: tagEnd)
+        return String(html[..<insertionIndex]) + prefix + String(html[insertionIndex...])
     }
     
     private func insertTranscribedText(_ text: String) {

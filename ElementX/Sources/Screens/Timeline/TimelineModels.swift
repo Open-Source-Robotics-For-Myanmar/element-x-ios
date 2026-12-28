@@ -55,6 +55,8 @@ enum TimelineViewAction {
     case galleryItemTapped(GalleryItemID)
     case itemSendInfoTapped(itemID: TimelineItemIdentifier)
     case toggleReaction(key: String, itemID: TimelineItemIdentifier)
+    case translateAIReply(itemID: TimelineItemIdentifier)
+    case toggleAIReplySpeech(itemID: TimelineItemIdentifier)
     case playReactionEffect(origin: CGPoint?)
     case sendReadReceiptIfNeeded(TimelineItemIdentifier)
     case paginateBackwards

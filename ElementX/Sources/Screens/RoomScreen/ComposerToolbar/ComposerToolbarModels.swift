@@ -38,6 +38,38 @@ enum ComposerToolbarViewModelAction {
     case contentChanged(isEmpty: Bool)
 }
 
+enum ComposerMessageMode: String, CaseIterable, Identifiable {
+    case ai
+    case command
+    
+    var id: Self { self }
+    
+    var prefix: String {
+        switch self {
+        case .ai: "!ai "
+        case .command: "!cmd "
+        }
+    }
+    
+    var label: String {
+        prefix.trimmingCharacters(in: .whitespaces)
+    }
+    
+    var toggled: ComposerMessageMode {
+        switch self {
+        case .ai: .command
+        case .command: .ai
+        }
+    }
+    
+    var accessibilityLabel: String {
+        switch self {
+        case .ai: UntranslatedL10n.a11yComposerModeAi
+        case .command: UntranslatedL10n.a11yComposerModeCommand
+        }
+    }
+}
+
 enum ComposerToolbarViewAction {
     case composerAppeared
     case composerDisappeared
@@ -52,6 +84,7 @@ enum ComposerToolbarViewAction {
     case composerAction(action: ComposerAction)
     case selectedSuggestion(_ suggestion: SuggestionItem)
     case insertTranscribedText(String)
+    case toggleMessageMode
     
     case voiceMessage(ComposerToolbarVoiceMessageAction)
     
@@ -73,6 +106,8 @@ struct ComposerToolbarViewState: BindableState {
     let wysiwygViewModel: WysiwygComposerViewModel
     
     var composerMode: ComposerMode = .default
+    /// Prefix mode for new messages (!ai or !cmd).
+    var messageMode: ComposerMessageMode = .ai
     /// The message that the voice message being recorded replies to.
     var voiceMessageReply: ComposerReply?
     var composerEmpty = true

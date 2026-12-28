@@ -20,6 +20,7 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
         static let detachedTimelineSize: UInt16 = 100
         static let focusTimelineToastIndicatorID = "RoomScreenFocusTimelineToastIndicator"
         static let toastErrorID = "RoomScreenToastError"
+        static let toastInfoID = "RoomScreenToastInfo"
         static let selectionLimitIndicatorID = "RoomScreenSelectionLimitIndicator"
         static let particleEffectDuration = Duration.seconds(5)
         static let pendingReactionEffectTimeout = Duration.seconds(2)
@@ -53,6 +54,19 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
     private let reactionEffectsStartDate = Date()
     private var playedReactionEffects: Set<ReactionSender> = []
     @CancellableTask private var pendingReactionEffectTask: Task<Void, Never>?
+    
+    private let speechSynthesizer = BurmeseSpeechSynthesizer()
+    private let aiReplyAutoStartDate = Date()
+    private var aiReplyTranslationQueue: [AIReplyTranslationWork] = []
+    private var aiReplyTranslationTask: Task<Void, Never>?
+    private var aiReplyTranslationCache: [TimelineItemIdentifier.UniqueID: AIReplyTranslationState] = [:]
+    private var knownAIReplyIDs: Set<TimelineItemIdentifier.UniqueID> = []
+    
+    private struct AIReplyTranslationWork {
+        let uniqueID: TimelineItemIdentifier.UniqueID
+        let text: String
+        let autoSpeak: Bool
+    }
     
     init(roomProxy: JoinedRoomProxyProtocol,
          focussedEventID: String? = nil,
@@ -146,14 +160,29 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
         
         state.timelineState.paginationState = timelineController.paginationState
         state.timelineState.fullyReadEventID = timelineController.fullyReadEventID
-        buildTimelineViews(timelineItems: timelineController.timelineItems)
+        buildTimelineViews(timelineItems: timelineController.timelineItems, isInitialLoad: true)
         
         updateRoomInfo(roomProxy.infoPublisher.value)
         updateMembers(roomProxy.membersPublisher.value)
         
+        speechSynthesizer.onSpeakingChanged = { [weak self] key in
+            self?.updateAISpeakingState(speakingKey: key)
+        }
+        speechSynthesizer.onError = { [weak self] message in
+            self?.displayErrorToast(message)
+        }
+        speechSynthesizer.onFallbackNotice = { [weak self] message in
+            self?.displayInfoToast(message)
+        }
+        
         // Note: beware if we get to e.g. restore a reply / edit,
         // maybe we are tracking a non-needed first initial state
         trackComposerMode(.default)
+    }
+    
+    isolated deinit {
+        aiReplyTranslationTask?.cancel()
+        speechSynthesizer.stop()
     }
     
     // MARK: - Public
@@ -173,6 +202,10 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
         case .toggleReaction(let emoji, let itemID):
             emojiProvider.markEmojiAsFrequentlyUsed(emoji)
             Task { await timelineInteractionHandler.toggleReaction(emoji, on: itemID) }
+        case .translateAIReply(let itemID):
+            handleTranslateAIReply(itemID: itemID)
+        case .toggleAIReplySpeech(let itemID):
+            handleToggleAIReplySpeech(itemID: itemID)
         case .playReactionEffect(let origin):
             playReactionEffect(at: origin)
         case .sendReadReceiptIfNeeded(let lastVisibleItemID):
@@ -874,38 +907,9 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
         analyticsService.trackComposer(inThread: false, isEditing: isEdit, isReply: isReply, startsThread: nil)
     }
     
-    private func makeMediaPreviewViewModel(item: EventBasedMessageTimelineItemProtocol,
-                                           timelineViewModelKind: TimelineControllerAction.TimelineViewModelKind) -> TimelineMediaPreviewViewModel {
-        TimelineMediaPreviewViewModel(initialItem: item,
-                                      timelineViewModel: timelineViewModel(for: timelineViewModelKind),
-                                      mediaProvider: userSession.mediaProvider,
-                                      photoLibraryManager: PhotoLibraryManager(),
-                                      userIndicatorController: userIndicatorController,
-                                      appMediator: appMediator)
-    }
-    
-    private func makeGalleryPreviewViewModel(galleryItem: GalleryRoomTimelineItem,
-                                             timelineViewModelKind: TimelineControllerAction.TimelineViewModelKind,
-                                             initialIndex: Int) -> TimelineMediaPreviewViewModel {
-        TimelineMediaPreviewViewModel(galleryItem: galleryItem,
-                                      initialIndex: initialIndex,
-                                      timelineViewModel: timelineViewModel(for: timelineViewModelKind),
-                                      mediaProvider: userSession.mediaProvider,
-                                      photoLibraryManager: PhotoLibraryManager(),
-                                      userIndicatorController: userIndicatorController,
-                                      appMediator: appMediator)
-    }
-    
-    private func timelineViewModel(for kind: TimelineControllerAction.TimelineViewModelKind) -> TimelineViewModel {
-        switch kind {
-        case .active: self
-        case .new(let newViewModel): newViewModel
-        }
-    }
-    
     // MARK: - Timeline Item Building
     
-    private func buildTimelineViews(timelineItems: [RoomTimelineItemProtocol], isSwitchingTimelines: Bool = false) {
+    private func buildTimelineViews(timelineItems: [RoomTimelineItemProtocol], isSwitchingTimelines: Bool = false, isInitialLoad: Bool = false) {
         var timelineItemsDictionary = OrderedDictionary<TimelineItemIdentifier.UniqueID, RoomTimelineItemViewState>()
         
         timelineItems.filter { $0 is RedactedRoomTimelineItem }.forEach { timelineItem in
@@ -959,6 +963,8 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
         
         state.timelineState.itemsDictionary = timelineItemsDictionary
         state.timelineState.recomputeReadMarkerUniqueID()
+        restoreAIReplyTranslations(for: timelineItems)
+        scheduleAIReplyTranslations(for: timelineItems, isInitialLoad: isInitialLoad)
     }
     
     private func updateViewState(item: RoomTimelineItemProtocol, groupStyle: TimelineGroupStyle) -> RoomTimelineItemViewState {
@@ -1172,12 +1178,21 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
             state.bindings.alertInfo = .init(id: .unknown, title: L10n.commonError)
         }
     }
-    
-    private func displayErrorToast(_ title: String) {
+}
+
+private extension TimelineViewModel {
+    func displayErrorToast(_ title: String) {
         userIndicatorController.submitIndicator(UserIndicator(id: Constants.toastErrorID,
                                                               type: .toast,
                                                               title: title,
                                                               icon: \.close))
+    }
+    
+    func displayInfoToast(_ title: String) {
+        userIndicatorController.submitIndicator(UserIndicator(id: Constants.toastInfoID,
+                                                              type: .toast,
+                                                              title: title,
+                                                              icon: \.infoSolid))
     }
 }
 
@@ -1289,6 +1304,189 @@ private extension TimelineViewModel {
         particleEffectTask = Task {
             guard await (try? Task.sleep(for: Constants.particleEffectDuration)) != nil else { return }
             state.particleEffect = nil
+        }
+    }
+}
+
+// MARK: - Preview view models
+
+private extension TimelineViewModel {
+    private func makeMediaPreviewViewModel(item: EventBasedMessageTimelineItemProtocol,
+                                           timelineViewModelKind: TimelineControllerAction.TimelineViewModelKind) -> TimelineMediaPreviewViewModel {
+        TimelineMediaPreviewViewModel(initialItem: item,
+                                      timelineViewModel: timelineViewModel(for: timelineViewModelKind),
+                                      mediaProvider: userSession.mediaProvider,
+                                      photoLibraryManager: PhotoLibraryManager(),
+                                      userIndicatorController: userIndicatorController,
+                                      appMediator: appMediator)
+    }
+    
+    private func makeGalleryPreviewViewModel(galleryItem: GalleryRoomTimelineItem,
+                                             timelineViewModelKind: TimelineControllerAction.TimelineViewModelKind,
+                                             initialIndex: Int) -> TimelineMediaPreviewViewModel {
+        TimelineMediaPreviewViewModel(galleryItem: galleryItem,
+                                      initialIndex: initialIndex,
+                                      timelineViewModel: timelineViewModel(for: timelineViewModelKind),
+                                      mediaProvider: userSession.mediaProvider,
+                                      photoLibraryManager: PhotoLibraryManager(),
+                                      userIndicatorController: userIndicatorController,
+                                      appMediator: appMediator)
+    }
+    
+    private func timelineViewModel(for kind: TimelineControllerAction.TimelineViewModelKind) -> TimelineViewModel {
+        switch kind {
+        case .active: self
+        case .new(let newViewModel): newViewModel
+        }
+    }
+}
+
+// MARK: - AI reply Burmese translation
+
+private extension TimelineViewModel {
+    private func restoreAIReplyTranslations(for timelineItems: [RoomTimelineItemProtocol]) {
+        for timelineItem in timelineItems {
+            guard let item = timelineItem as? TextRoomTimelineItem,
+                  item.isAIReply,
+                  let cachedState = aiReplyTranslationCache[item.id.uniqueID],
+                  let viewState = state.timelineState.itemsDictionary[item.id.uniqueID],
+                  viewState.aiReplyTranslationState == .idle else {
+                continue
+            }
+            viewState.aiReplyTranslationState = cachedState
+        }
+    }
+    
+    private func scheduleAIReplyTranslations(for timelineItems: [RoomTimelineItemProtocol], isInitialLoad: Bool) {
+        let aiReplies = timelineItems
+            .compactMap { $0 as? TextRoomTimelineItem }
+            .filter(\.isAIReply)
+            .sorted { $0.timestamp < $1.timestamp }
+        
+        guard !isInitialLoad else {
+            knownAIReplyIDs.formUnion(aiReplies.map(\.id.uniqueID))
+            return
+        }
+        
+        let autoReplyCutoff = aiReplyAutoStartDate.addingTimeInterval(-2)
+        for item in aiReplies {
+            guard !knownAIReplyIDs.contains(item.id.uniqueID) else {
+                continue
+            }
+            
+            knownAIReplyIDs.insert(item.id.uniqueID)
+            guard item.timestamp >= autoReplyCutoff else {
+                continue
+            }
+            enqueueAIReplyTranslation(uniqueID: item.id.uniqueID, text: item.body, autoSpeak: true)
+        }
+    }
+    
+    private func handleTranslateAIReply(itemID: TimelineItemIdentifier) {
+        guard let item = timelineController.timelineItems.firstUsingStableID(itemID) as? TextRoomTimelineItem,
+              item.isAIReply else {
+            return
+        }
+        enqueueAIReplyTranslation(uniqueID: item.id.uniqueID, text: item.body, autoSpeak: true)
+    }
+    
+    private func handleToggleAIReplySpeech(itemID: TimelineItemIdentifier) {
+        let uniqueID = itemID.uniqueID
+        guard let viewState = state.timelineState.itemsDictionary[uniqueID],
+              let item = timelineController.timelineItems.firstUsingStableID(itemID) as? TextRoomTimelineItem else {
+            return
+        }
+        
+        if speechSynthesizer.speakingItemKey == uniqueID.value {
+            speechSynthesizer.stop()
+            return
+        }
+        
+        guard case .loaded(let translation) = viewState.aiReplyTranslationState else {
+            return
+        }
+        speechSynthesizer.speak(text: translation,
+                                key: uniqueID.value,
+                                fallbackText: item.body,
+                                interruptCurrent: true)
+    }
+    
+    private func enqueueAIReplyTranslation(uniqueID: TimelineItemIdentifier.UniqueID, text: String, autoSpeak: Bool) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let viewState = state.timelineState.itemsDictionary[uniqueID] else {
+            return
+        }
+        
+        switch viewState.aiReplyTranslationState {
+        case .loading:
+            return
+        case .loaded(let translation):
+            if autoSpeak {
+                speechSynthesizer.speak(text: translation, key: uniqueID.value, fallbackText: trimmed)
+            }
+            return
+        case .idle, .failed:
+            viewState.aiReplyTranslationState = .loading
+        }
+        
+        guard !aiReplyTranslationQueue.contains(where: { $0.uniqueID == uniqueID }) else {
+            return
+        }
+        aiReplyTranslationQueue.append(AIReplyTranslationWork(uniqueID: uniqueID, text: trimmed, autoSpeak: autoSpeak))
+        processAIReplyTranslationQueueIfNeeded()
+    }
+    
+    private func processAIReplyTranslationQueueIfNeeded() {
+        guard aiReplyTranslationTask == nil, !aiReplyTranslationQueue.isEmpty else {
+            return
+        }
+        
+        let work = aiReplyTranslationQueue.removeFirst()
+        aiReplyTranslationTask = Task { [weak self] in
+            guard let self else {
+                return
+            }
+            
+            let result: AIReplyTranslationState
+            do {
+                let translation = try await BurmeseTranslationService.translateToBurmese(work.text)
+                result = .loaded(translation)
+            } catch is CancellationError {
+                result = .idle
+            } catch {
+                result = .failed(error.localizedDescription)
+            }
+            
+            guard !Task.isCancelled else {
+                self.aiReplyTranslationTask = nil
+                self.processAIReplyTranslationQueueIfNeeded()
+                return
+            }
+            self.finishAIReplyTranslation(work: work, result: result)
+        }
+    }
+    
+    private func finishAIReplyTranslation(work: AIReplyTranslationWork, result: AIReplyTranslationState) {
+        aiReplyTranslationCache[work.uniqueID] = result
+        if let viewState = state.timelineState.itemsDictionary[work.uniqueID] {
+            viewState.aiReplyTranslationState = result
+        }
+        
+        if work.autoSpeak, case .loaded(let translation) = result {
+            speechSynthesizer.speak(text: translation, key: work.uniqueID.value, fallbackText: work.text)
+        }
+        
+        aiReplyTranslationTask = nil
+        processAIReplyTranslationQueueIfNeeded()
+    }
+    
+    private func updateAISpeakingState(speakingKey: String?) {
+        for viewState in state.timelineState.itemsDictionary.values {
+            let isSpeaking = viewState.identifier.uniqueID.value == speakingKey
+            if viewState.isAISpeaking != isSpeaking {
+                viewState.isAISpeaking = isSpeaking
+            }
         }
     }
 }

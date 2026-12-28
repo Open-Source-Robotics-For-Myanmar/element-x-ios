@@ -11,7 +11,6 @@ import Synchronization
 
 final nonisolated class AppleSpeechEngine: BurmeseASRService, @unchecked Sendable {
     let kind: ASREngineKind = .appleSpeech
-    let isModelLoaded = true
     private(set) var lastComputeReport: ComputeReport?
     
     private let localeIdentifier: String
@@ -100,6 +99,16 @@ final nonisolated class AppleSpeechEngine: BurmeseASRService, @unchecked Sendabl
         ComputeUsageMonitor.log(report)
         
         return text
+    }
+    
+    func translateToEnglish(_ text: String) async throws -> String {
+        // Apple Speech already recognizes English on device.
+        text
+    }
+    
+    func translateToBurmese(_ text: String) async throws -> String {
+        // Apple Speech is on-device English recognition only; Burmese translation uses a cloud provider.
+        throw ASRError.burmeseTranslationAPIKeyMissing
     }
     
     func cancel() {

@@ -171,9 +171,6 @@ packages:
   Version:
     url: https://github.com/mxcl/Version
     exactVersion: 2.2.1
-  WhisperKit:
-    url: https://github.com/argmaxinc/argmax-oss-swift
-    exactVersion: 1.2.0
 
 aggregateTargets:
   Periphery:
