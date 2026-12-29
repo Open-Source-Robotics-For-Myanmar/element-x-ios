@@ -1,1 +1,8 @@
-Composer ထဲက existing Gemini / voice command function ကို WatchCommandBridge.shared.handler ထဲ မှတ်ပေးလိုက်ရင် Watch က လာတဲ့ command တွေအားလုံး အလုပ်လုပ်ပါပြီ။
+Watch command ကို ဖွင့်ထားတဲ့ RoomScreen က `WatchCommandBridge.shared.registerHandler` နဲ့ အလိုအလျောက် မှတ်ထားပြီး room ပိတ်ရင် unregister လုပ်ပါတယ်။
+
+လက်ခံတဲ့ `type` တန်ဖိုးများ:
+- `voice_command` / `ai` / `prompt` → `!ai <text>`
+- `command` / `cmd` → `!cmd <text>`
+- `message` / `send` → စာသားအတိုင်း ပို့
+
+Payload: `["type": "...", "text": "..."]` (သို့) `action` key ကို `text` အစား သုံးနိုင်ပါတယ်။

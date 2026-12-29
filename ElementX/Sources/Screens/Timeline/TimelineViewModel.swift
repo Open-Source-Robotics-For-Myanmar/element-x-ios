@@ -1419,7 +1419,7 @@ private extension TimelineViewModel {
         aiReplySpeechSummaries[uniqueID]
             ?? AIReplyTranslationParser.fallback(translation: translation, sourceText: sourceText)
     }
-
+    
     private func enqueueAIReplyTranslation(uniqueID: TimelineItemIdentifier.UniqueID, text: String, autoSpeak: Bool) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
@@ -1482,8 +1482,8 @@ private extension TimelineViewModel {
     }
     
     private func finishAIReplyTranslation(work: AIReplyTranslationWork,
-                                         result: AIReplyTranslationState,
-                                         summary: AIReplyTranslation?) {
+                                          result: AIReplyTranslationState,
+                                          summary: AIReplyTranslation?) {
         aiReplyTranslationCache[work.uniqueID] = result
         if let summary {
             aiReplySpeechSummaries[work.uniqueID] = summary
@@ -1513,6 +1513,20 @@ private extension TimelineViewModel {
             if viewState.isAISpeaking != isSpeaking {
                 viewState.isAISpeaking = isSpeaking
             }
+        }
+    }
+}
+
+// MARK: - Watch Commands
+
+extension TimelineViewModel {
+    func sendWatchCommand(_ request: WatchCommandRequest) async -> String {
+        switch WatchCommandMapper.resolve(request) {
+        case .failure(let reply):
+            return reply
+        case .message(let message):
+            await sendCurrentMessage(message, html: nil, mode: .default, intentionalMentions: .empty)
+            return "Sent"
         }
     }
 }

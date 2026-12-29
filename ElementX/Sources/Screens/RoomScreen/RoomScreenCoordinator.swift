@@ -56,6 +56,7 @@ final class RoomScreenCoordinator: CoordinatorProtocol {
     private let userSettings: UserSettings
     
     private var cancellables = Set<AnyCancellable>()
+    private var watchCommandToken: UUID?
     
     private let actionsSubject: PassthroughSubject<RoomScreenCoordinatorAction, Never> = .init()
     var actions: AnyPublisher<RoomScreenCoordinatorAction, Never> {
@@ -206,6 +207,13 @@ final class RoomScreenCoordinator: CoordinatorProtocol {
         // Loading the draft requires the subscriptions to be set up first otherwise
         // the room won't be be able to propagate the information to the composer.
         composerViewModel.start()
+        
+        watchCommandToken = WatchCommandBridge.shared.registerHandler { [weak self] type, value in
+            guard let self else {
+                return "Room is no longer open"
+            }
+            return await self.timelineViewModel.sendWatchCommand(WatchCommandRequest(type: type, value: value))
+        }
     }
     
     func focusOnEvent(_ focussedEvent: FocusEvent) {
@@ -232,6 +240,10 @@ final class RoomScreenCoordinator: CoordinatorProtocol {
     }
     
     func stop() {
+        if let watchCommandToken {
+            WatchCommandBridge.shared.unregisterHandler(token: watchCommandToken)
+            self.watchCommandToken = nil
+        }
         composerViewModel.stop()
         roomViewModel.stop()
     }

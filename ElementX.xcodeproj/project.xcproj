@@ -1141,6 +1141,14 @@
                     { "path": "VoiceMessageRecorder.swift", "target-membership": [ "ElementX/compile-sources" ] },
                     { "path": "VoiceMessageRecorderProtocol.swift", "target-membership": [ "ElementX/compile-sources" ] },
                   ],
+                }, {
+                  "kind": "group",
+                  "path": "WatchSync",
+                  "children": [
+                    { "path": "Watch.md", "target-membership": [ "ElementX/resources" ] },
+                    { "path": "WatchCommandBridge.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                    { "path": "WatchCommandRequest.swift", "target-membership": [ "ElementX/compile-sources" ] },
+                  ],
                 },
               ],
             }, {
@@ -4272,6 +4280,7 @@
             { "path": "VoiceMessageCacheTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             { "path": "VoiceMessageMediaManagerTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             { "path": "VoiceMessageRecorderTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
+            { "path": "WatchCommandTests.swift", "target-membership": [ "UnitTests/compile-sources" ] },
             {
               "kind": "group",
               "path": "AppLock",

@@ -15,6 +15,8 @@ protocol TimelineViewModelProtocol {
     var context: TimelineViewModel.Context { get }
     
     func process(composerAction: ComposerToolbarViewModelAction)
+    /// Sends a command coming from the paired Apple Watch into the current room.
+    func sendWatchCommand(_ request: WatchCommandRequest) async -> String
     /// Updates the timeline to show and highlight the item with the corresponding event ID.
     func focusOnEvent(eventID: String) async
     /// Stops the current live location sharing
