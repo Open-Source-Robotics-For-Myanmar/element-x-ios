@@ -125,6 +125,7 @@ nonisolated protocol BurmeseASRService: AnyObject, Sendable {
     func transcribe(audioURL: URL) async throws -> String
     func translateToEnglish(_ text: String) async throws -> String
     func translateToBurmese(_ text: String) async throws -> String
+    func translateToBurmeseWithSummary(_ text: String) async throws -> String
     func cancel()
 }
 
@@ -161,5 +162,27 @@ nonisolated enum TranslationPrompt {
     You translate English (and mixed English-Burmese) chat replies, including technical explanations and command output, into clear, natural Burmese. \
     Translate all English prose into Burmese. Keep code blocks, inline code, shell commands, file paths, URLs, numbers, Markdown structure, and technical identifiers unchanged. \
     Do not answer, summarize, explain, or add commentary. Return only the Burmese translation.
+    """
+
+    static let aiReplySystemInstruction = """
+    You prepare an AI chat reply for a Burmese-speaking user. Do all three tasks:
+    1. Translate the entire reply into clear, natural Burmese. Translate all English prose into Burmese. \
+    Keep code blocks, inline code, shell commands, file paths, URLs, numbers, Markdown structure, and technical identifiers unchanged. \
+    Do not answer, explain, or add commentary in the translation.
+    2. Write a concise Burmese spoken summary of the reply for text-to-speech, at most 3 short sentences. \
+    Focus on the main point, result, or next action. Use natural spoken Burmese. \
+    Do not include code, commands, file paths, URLs, Markdown, or bullet lists.
+    3. Write the same concise summary in natural spoken English, at most 3 short sentences, for fallback speech. \
+    Do not include code, commands, file paths, URLs, Markdown, or bullet lists.
+    Return only the three sections in this exact format with no extra text or code fences:
+    <translation>
+    ...
+    </translation>
+    <summary>
+    ...
+    </summary>
+    <english_summary>
+    ...
+    </english_summary>
     """
 }

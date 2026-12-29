@@ -111,6 +111,10 @@ final nonisolated class GeminiEngine: BurmeseASRService, @unchecked Sendable {
         try await translate(text, systemInstruction: TranslationPrompt.burmeseSystemInstruction)
     }
     
+    func translateToBurmeseWithSummary(_ text: String) async throws -> String {
+        try await translate(text, systemInstruction: TranslationPrompt.aiReplySystemInstruction)
+    }
+
     private func translate(_ text: String, systemInstruction: String) async throws -> String {
         try await prepare()
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)

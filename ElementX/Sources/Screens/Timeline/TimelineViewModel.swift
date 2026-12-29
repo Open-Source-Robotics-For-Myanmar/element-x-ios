@@ -60,6 +60,7 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
     private var aiReplyTranslationQueue: [AIReplyTranslationWork] = []
     private var aiReplyTranslationTask: Task<Void, Never>?
     private var aiReplyTranslationCache: [TimelineItemIdentifier.UniqueID: AIReplyTranslationState] = [:]
+    private var aiReplySpeechSummaries: [TimelineItemIdentifier.UniqueID: AIReplyTranslation] = [:]
     private var knownAIReplyIDs: Set<TimelineItemIdentifier.UniqueID> = []
     
     private struct AIReplyTranslationWork {
@@ -1405,12 +1406,20 @@ private extension TimelineViewModel {
         guard case .loaded(let translation) = viewState.aiReplyTranslationState else {
             return
         }
-        speechSynthesizer.speak(text: translation,
+        let summary = speechSummary(for: uniqueID, translation: translation, sourceText: item.body)
+        speechSynthesizer.speak(text: summary.burmeseSummary,
                                 key: uniqueID.value,
-                                fallbackText: item.body,
+                                fallbackText: summary.englishSummary,
                                 interruptCurrent: true)
     }
     
+    private func speechSummary(for uniqueID: TimelineItemIdentifier.UniqueID,
+                               translation: String,
+                               sourceText: String) -> AIReplyTranslation {
+        aiReplySpeechSummaries[uniqueID]
+            ?? AIReplyTranslationParser.fallback(translation: translation, sourceText: sourceText)
+    }
+
     private func enqueueAIReplyTranslation(uniqueID: TimelineItemIdentifier.UniqueID, text: String, autoSpeak: Bool) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
@@ -1423,7 +1432,10 @@ private extension TimelineViewModel {
             return
         case .loaded(let translation):
             if autoSpeak {
-                speechSynthesizer.speak(text: translation, key: uniqueID.value, fallbackText: trimmed)
+                let summary = speechSummary(for: uniqueID, translation: translation, sourceText: trimmed)
+                speechSynthesizer.speak(text: summary.burmeseSummary,
+                                        key: uniqueID.value,
+                                        fallbackText: summary.englishSummary)
             }
             return
         case .idle, .failed:
@@ -1449,9 +1461,11 @@ private extension TimelineViewModel {
             }
             
             let result: AIReplyTranslationState
+            var summary: AIReplyTranslation?
             do {
-                let translation = try await BurmeseTranslationService.translateToBurmese(work.text)
-                result = .loaded(translation)
+                let translated = try await BurmeseTranslationService.translateAIReply(work.text)
+                summary = translated
+                result = .loaded(translated.translation)
             } catch is CancellationError {
                 result = .idle
             } catch {
@@ -1463,18 +1477,30 @@ private extension TimelineViewModel {
                 self.processAIReplyTranslationQueueIfNeeded()
                 return
             }
-            self.finishAIReplyTranslation(work: work, result: result)
+            self.finishAIReplyTranslation(work: work, result: result, summary: summary)
         }
     }
     
-    private func finishAIReplyTranslation(work: AIReplyTranslationWork, result: AIReplyTranslationState) {
+    private func finishAIReplyTranslation(work: AIReplyTranslationWork,
+                                         result: AIReplyTranslationState,
+                                         summary: AIReplyTranslation?) {
         aiReplyTranslationCache[work.uniqueID] = result
+        if let summary {
+            aiReplySpeechSummaries[work.uniqueID] = summary
+        } else if case .failed = result {
+            aiReplySpeechSummaries.removeValue(forKey: work.uniqueID)
+        }
         if let viewState = state.timelineState.itemsDictionary[work.uniqueID] {
             viewState.aiReplyTranslationState = result
         }
         
         if work.autoSpeak, case .loaded(let translation) = result {
-            speechSynthesizer.speak(text: translation, key: work.uniqueID.value, fallbackText: work.text)
+            let summaryForSpeech = summary ?? speechSummary(for: work.uniqueID,
+                                                            translation: translation,
+                                                            sourceText: work.text)
+            speechSynthesizer.speak(text: summaryForSpeech.burmeseSummary,
+                                    key: work.uniqueID.value,
+                                    fallbackText: summaryForSpeech.englishSummary)
         }
         
         aiReplyTranslationTask = nil

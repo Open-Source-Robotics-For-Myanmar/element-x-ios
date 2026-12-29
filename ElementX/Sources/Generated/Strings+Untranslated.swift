@@ -132,7 +132,7 @@ internal nonisolated enum UntranslatedL10n {
   internal static var screenBurmeseAsrOpenCodeKeyPlaceholder: String { return UntranslatedL10n.tr("Untranslated", "screen_burmese_asr_open_code_key_placeholder") }
   /// Record
   internal static var screenBurmeseAsrRecord: String { return UntranslatedL10n.tr("Untranslated", "screen_burmese_asr_record") }
-  /// Gemini TTS is unavailable; reading the English reply with the Apple voice.
+  /// Gemini TTS is unavailable; reading the English summary with the Apple voice.
   internal static var screenBurmeseAsrReplyFallbackVoice: String { return UntranslatedL10n.tr("Untranslated", "screen_burmese_asr_reply_fallback_voice") }
   /// Read aloud
   internal static var screenBurmeseAsrReplyReadAloud: String { return UntranslatedL10n.tr("Untranslated", "screen_burmese_asr_reply_read_aloud") }

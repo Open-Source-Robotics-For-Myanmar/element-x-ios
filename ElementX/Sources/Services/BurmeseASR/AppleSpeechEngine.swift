@@ -111,6 +111,11 @@ final nonisolated class AppleSpeechEngine: BurmeseASRService, @unchecked Sendabl
         throw ASRError.burmeseTranslationAPIKeyMissing
     }
     
+    func translateToBurmeseWithSummary(_ text: String) async throws -> String {
+        // Apple Speech is on-device English recognition only; Burmese translation uses a cloud provider.
+        throw ASRError.burmeseTranslationAPIKeyMissing
+    }
+
     func cancel() {
         cancelledLock.withLock { $0 = true }
         let currentTask = task

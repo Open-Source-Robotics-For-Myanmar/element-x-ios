@@ -56,7 +56,7 @@
 "screen_burmese_asr_open_code_get_key" = "Get an OpenCode API key";
 "screen_burmese_asr_open_code_hint" = "Uses the OpenCode Console inference gateway (gpt-transcribe). Needs internet, an OpenCode API key and credits; audio is sent to OpenCode.";
 "screen_burmese_asr_open_code_key_placeholder" = "Paste OpenCode API key";
-"screen_burmese_asr_reply_fallback_voice" = "Gemini TTS is unavailable; reading the English reply with the Apple voice.";
+"screen_burmese_asr_reply_fallback_voice" = "Gemini TTS is unavailable; reading the English summary with the Apple voice.";
 "screen_burmese_asr_reply_read_aloud" = "Read aloud";
 "screen_burmese_asr_reply_retry" = "Retry translation";
 "screen_burmese_asr_reply_stop_reading" = "Stop reading";
