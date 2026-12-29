@@ -220,6 +220,8 @@ targets:
     dependencies:
     - target: NSE
     - target: ShareExtension
+    # Watch app embedding is paused until its App ID can be registered (Apple team App ID limit).
+    # Re-add `- target: ElementXWatch` with embed/codeSign once available.
     - target: MatrixRustSDKMocks
     - package: MatrixRustSDK
       embed: true

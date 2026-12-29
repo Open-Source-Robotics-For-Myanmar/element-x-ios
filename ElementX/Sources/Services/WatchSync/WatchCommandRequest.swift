@@ -57,8 +57,25 @@ nonisolated enum WatchCommandMapper {
             return .message(prefixed(request.value, with: Command.command.rawValue))
         case "message", "send":
             return .message(request.value)
+        case "quick_action":
+            return resolveQuickAction(request.value)
         default:
             return .failure("Unsupported command: \(request.type)")
+        }
+    }
+    
+    private static func resolveQuickAction(_ action: String) -> WatchCommandResolution {
+        switch action.lowercased() {
+        case "status":
+            return .message("\(Command.ai.rawValue)status")
+        case "stop", "cancel":
+            return .message("\(Command.ai.rawValue)stop")
+        case "new":
+            return .message("\(Command.ai.rawValue)new")
+        case "help":
+            return .message("\(Command.ai.rawValue)help")
+        default:
+            return .failure("Unsupported quick action: \(action)")
         }
     }
     

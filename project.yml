@@ -20,6 +20,7 @@ options:
     - ElementX
     - NSE
     - ShareExtension
+    - ElementXWatch
     - UnitTests
     - PreviewTests
     - UITests
@@ -62,6 +63,7 @@ include:
 - path: ElementX/SupportingFiles/target.yml
 - path: NSE/SupportingFiles/target.yml
 - path: ShareExtension/SupportingFiles/target.yml
+- path: ElementXWatch/SupportingFiles/target.yml
 - path: UnitTests/SupportingFiles/target.yml
 - path: PreviewTests/SupportingFiles/target.yml
 - path: UITests/SupportingFiles/target.yml

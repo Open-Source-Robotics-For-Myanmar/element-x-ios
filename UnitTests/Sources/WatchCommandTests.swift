@@ -52,6 +52,57 @@ struct WatchCommandTests {
         #expect(resolution == .message("hello"))
     }
     
+    @Test("A status quick action is mapped to the AI status command")
+    func mapQuickActionStatus() {
+        let resolution = WatchCommandMapper.resolve(WatchCommandRequest(type: "quick_action", value: "status"))
+        
+        #expect(resolution == .message("!ai status"))
+    }
+    
+    @Test("A stop quick action is mapped to the AI stop command")
+    func mapQuickActionStop() {
+        let resolution = WatchCommandMapper.resolve(WatchCommandRequest(type: "quick_action", value: "stop"))
+        
+        #expect(resolution == .message("!ai stop"))
+    }
+    
+    @Test("A new session quick action is mapped to the AI new command")
+    func mapQuickActionNew() {
+        let resolution = WatchCommandMapper.resolve(WatchCommandRequest(type: "quick_action", value: "new"))
+        
+        #expect(resolution == .message("!ai new"))
+    }
+    
+    @Test("A help quick action is mapped to the AI help command")
+    func mapQuickActionHelp() {
+        let resolution = WatchCommandMapper.resolve(WatchCommandRequest(type: "quick_action", value: "help"))
+        
+        #expect(resolution == .message("!ai help"))
+    }
+    
+    @Test("An unknown quick action is rejected")
+    func rejectUnknownQuickAction() {
+        let resolution = WatchCommandMapper.resolve(WatchCommandRequest(type: "quick_action", value: "summarize"))
+        
+        #expect(resolution == .failure("Unsupported quick action: summarize"))
+    }
+    
+    @Test("A sync request replies ready when a room handler is registered")
+    func syncReplyReady() {
+        let reply = WatchCommandBridge.syncReply(handlerRegistered: true)
+        
+        #expect(reply.reply == "Ready")
+        #expect(reply.status == "Synced")
+    }
+    
+    @Test("A sync request replies unavailable when no room handler is registered")
+    func syncReplyUnavailable() {
+        let reply = WatchCommandBridge.syncReply(handlerRegistered: false)
+        
+        #expect(reply.reply == "No room open")
+        #expect(reply.status == "Unavailable")
+    }
+    
     @Test("An unsupported command type is rejected")
     func rejectUnknownType() {
         let resolution = WatchCommandMapper.resolve(WatchCommandRequest(type: "exec", value: "rm -rf"))
@@ -80,6 +131,17 @@ struct WatchCommandTests {
         #expect(arguments?.html == nil)
         #expect(arguments?.inReplyToEventID == nil)
         #expect(arguments?.intentionalMentions == .empty)
+    }
+    
+    @Test("A quick action is sent to the timeline as an AI command")
+    func sendWatchQuickAction() async {
+        let timelineController = TimelineControllerMock(.init(timelineItems: []))
+        let viewModel = makeViewModel(timelineController: timelineController)
+        
+        let reply = await viewModel.sendWatchCommand(WatchCommandRequest(type: "quick_action", value: "stop"))
+        
+        #expect(reply == "Sent")
+        #expect(timelineController.sendMessageHtmlInReplyToEventIDIntentionalMentionsReceivedArguments?.message == "!ai stop")
     }
     
     @Test("An unsupported watch command is not sent")

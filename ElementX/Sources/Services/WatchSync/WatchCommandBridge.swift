@@ -62,11 +62,20 @@ final class WatchCommandBridge: NSObject {
     }
     
     private func handleIncoming(type: String, value: String) async -> WatchCommandReply {
+        if type.lowercased() == "sync_request" {
+            return Self.syncReply(handlerRegistered: onCommand != nil)
+        }
         guard let onCommand else {
             return WatchCommandReply(reply: "iPhone composer handler not registered", status: "Unavailable")
         }
         let result = await onCommand(type, value)
         return WatchCommandReply(reply: result, status: "Done")
+    }
+    
+    nonisolated static func syncReply(handlerRegistered: Bool) -> WatchCommandReply {
+        handlerRegistered
+            ? WatchCommandReply(reply: "Ready", status: "Synced")
+            : WatchCommandReply(reply: "No room open", status: "Unavailable")
     }
     
     private nonisolated static func handle(_ request: WatchCommandRequest) -> WatchCommandReply {
